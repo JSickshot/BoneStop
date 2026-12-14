@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}Cocina — BoneStop POS{% endblock %}
+
+{% block head %}
+<style>
+  .cocina-cols { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media(max-width:480px){ .cocina-cols{ grid-template-columns:1fr; } }
+
+  .col-title {
+    font-family:'Bebas Neue',sans-serif; font-size:22px; letter-spacing:1px;
+    margin-bottom:10px; display:flex; align-items:center; gap:8px;
+  }
+  .col-title .dot {
+    width:12px; height:12px; border-radius:50%; display:inline-block;
+  }
+
+  .orden-card {
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:12px;
+    overflow:hidden;
+    margin-bottom:12px;
+    transition:border-color .2s;
+  }
+  .orden-card.urgente { border-color:#E74C3C; }
+  .orden-card.prep    { border-color:#E67E22; }
+
+  .orden-card-header {
+    padding:10px 14px;
+    display:flex; justify-content:space-between; align-items:center;
+    border-bottom:1px solid var(--border);
+  }
+  .orden-num { font-weight:800; font-size:17px; }
+  .orden-info { font-size:12px; color:var(--muted); }
+  .orden-time { font-size:11px; color:var(--muted); }
+
+  .orden-items { padding:10px 14px; }
+  .orden-item-row {
+    display:flex; justify-content:space-between; align-items:flex-start;
+    padding:6px 0; border-bottom:1px solid var(--border);
+  }
+  .orden-item-row:last-child { border:none; }
+  .item-qty {
+    background:var(--rojo); color:white;
+    border-radius:6px; padding:2px 8px;
+    font-weight:800; font-size:14px; min-width:28px; text-align:center;
+    margin-right:10px; flex-shrink:0;
+  }
+  .item-nombre { font-weight:600; font-size:14px; }
+  .item-opts { font-size:12px; color:var(--muted); }
+
+  .orden-card-footer { padding:10px 14px; border-top:1px solid var(--border); }
+
+  .refresh-bar {
+    background:var(--surface2); border-radius:8px;
+    padding:8px 14px; margin-bottom:14px;
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:12px; color:var(--muted);
+  }
+  .empty-col {
+    text-align:center; padding:40px 20px;
+    color:var(--muted); font-size:14px;
+    border:1px dashed var(--border); border-radius:12px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-2">
+  <p class="page-title" style="margin-bottom:0;">Cocina</p>
+  <button class="btn btn-ghost btn-sm" onclick="location.reload()">Actualizar</button>
+</div>
+
+<div class="refresh-bar">
+  <span>.</span>
+  <span id="countdown">15s</span>
+</div>
+
+<div class="cocina-cols">
+
+  <div>
+    <div class="col-title">
+      <span class="dot" style="background:#E74C3C;"></span>
+      Pendientes
+      <span style="font-size:16px; color:var(--muted);">({{ pendientes|length }})</span>
+    </div>
+    {% if pendientes %}
+      {% for o in pendientes %}
+      <div class="orden-card urgente">
+        <div class="orden-card-header">
+          <div>
+            <div class="orden-num">#{{ o.id }} — {{ o.mesa or 'Sin mesa' }}</div>
+            <div class="orden-info">{{ o.mesero }}</div>
+          </div>
+          <div class="orden-time">{{ o.creada_en[-8:-3] if o.creada_en else '' }}</div>
+        </div>
+        <div class="orden-items">
+          {% set items = get_items(o.id) %}
+          {% for it in items %}
+          <div class="orden-item-row">
+            <span class="item-qty">{{ it.cantidad }}</span>
+            <div style="flex:1;">
+              <div class="item-nombre">{{ it.platillo }}</div>
+              {% if it.opciones and it.opciones != '{}' %}
+                <div class="item-opts">
+                  {% set ops = it.opciones | from_json %}
+                  {% if ops %}
+                    {% for k, v in ops.items() %}{{ k }}: <b>{{ v }}</b>{% if not loop.last %} &nbsp;·&nbsp; {% endif %}{% endfor %}
+                  {% else %}
+                    {{ it.opciones }}
+                  {% endif %}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="orden-card-footer">
+          <form method="POST" action="/ordenes/{{ o.id }}/estado">
+            <input type="hidden" name="estado" value="en_preparacion">
+            <button class="btn btn-warning w-100">Iniciar preparación</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-col">Sin órdenes pendientes </div>
+    {% endif %}
+  </div>
+
+  <div>
+    <div class="col-title">
+      <span class="dot" style="background:#E67E22;"></span>
+      En Preparación
+      <span style="font-size:16px; color:var(--muted);">({{ en_preparacion|length }})</span>
+    </div>
+    {% if en_preparacion %}
+      {% for o in en_preparacion %}
+      <div class="orden-card prep">
+        <div class="orden-card-header">
+          <div>
+            <div class="orden-num">#{{ o.id }} — {{ o.mesa or 'Sin mesa' }}</div>
+            <div class="orden-info">{{ o.mesero }}</div>
+          </div>
+          <div class="orden-time">{{ o.creada_en[-8:-3] if o.creada_en else '' }}</div>
+        </div>
+        <div class="orden-items">
+          {% set items = get_items(o.id) %}
+          {% for it in items %}
+          <div class="orden-item-row">
+            <span class="item-qty" style="background:var(--orange);">{{ it.cantidad }}</span>
+            <div style="flex:1;">
+              <div class="item-nombre">{{ it.platillo }}</div>
+              {% if it.opciones and it.opciones != '{}' %}
+                <div class="item-opts">
+                  {% set ops = it.opciones | from_json %}
+                  {% if ops %}
+                    {% for k, v in ops.items() %}{{ k }}: <b>{{ v }}</b>{% if not loop.last %} &nbsp;·&nbsp; {% endif %}{% endfor %}
+                  {% else %}
+                    {{ it.opciones }}
+                  {% endif %}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="orden-card-footer">
+          <form method="POST" action="/ordenes/{{ o.id }}/estado">
+            <input type="hidden" name="estado" value="lista">
+            <button class="btn btn-success w-100">Marcar como lista</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-col">Nada en preparación</div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const INTERVALO = 10000;
+  const cdEl = document.getElementById('countdown');
+  let secs = INTERVALO / 1000;
+
+  if (cdEl) {
+    setInterval(() => {
+      secs--;
+      cdEl.textContent = secs + 's';
+      if (secs <= 0) secs = INTERVALO / 1000;
+    }, 1000);
+  }
+
+  setInterval(() => {
+    const activo = document.activeElement;
+    const ocupado = activo && (activo.tagName === 'INPUT' || activo.tagName === 'TEXTAREA' || activo.tagName === 'SELECT');
+    if (!ocupado) {
+      location.reload();
+    }
+  }, INTERVALO);
+})();
+</script>
+{% endblock %}

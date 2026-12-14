@@ -1,0 +1,25 @@
+# ── BoneStop POS ─────────────────────────────────────────────────────────────
+# Bases de datos y archivos de SQLite (contienen los datos del restaurante)
+*.db
+*.db-wal
+*.db-shm
+
+# Secretos y configuracion local (cada equipo tiene su propio .env)
+.env
+
+# Logs
+*.log
+
+# Tickets generados en texto
+tickets/*.txt
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# PyInstaller
+build/
+dist/
+*.spec

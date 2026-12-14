@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Órdenes — BoneStop POS{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-2">
+  <p class="page-title" style="margin-bottom:0;">Órdenes</p>
+  {% if session.user_rol in ['admin','superuser','mesero'] %}
+  <a href="/ordenes/nueva" class="btn btn-primary btn-sm">+ Nueva</a>
+  {% endif %}
+</div>
+
+<div class="flex gap-2 mb-2" style="overflow-x:auto; padding-bottom:4px;">
+  {% for key, label, color in [
+      ('','Todas','var(--muted)'),
+      ('pendiente','Pendiente','#E74C3C'),
+      ('en_preparacion','En prep.','#E67E22'),
+      ('lista','Listas','#27AE60'),
+      ('pagada','Pagadas','#2980B9')
+  ] %}
+  <a href="/ordenes{% if key %}?estado={{ key }}{% endif %}"
+     class="btn btn-sm"
+     style="{% if estado_filtro == key or (not estado_filtro and not key) %}
+              background:{{ color }}; color:white; border:none;
+            {% else %}
+              background:var(--surface2); color:var(--muted); border:1px solid var(--border);
+            {% endif %} white-space:nowrap;">
+    {{ label }}
+  </a>
+  {% endfor %}
+</div>
+
+{% if ordenes %}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Mesa</th>
+        <th class="hide-mobile">Mesero</th>
+        <th>Estado</th>
+        <th>Total</th>
+        <th class="hide-mobile">Pago</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for o in ordenes %}
+      <tr>
+        <td><span class="fw-bold">{{ o.folio_dia or o.id }}</span></td>
+        <td>{{ o.mesa or '—' }}</td>
+        <td class="hide-mobile text-muted">{{ o.mesero or '—' }}</td>
+        <td><span class="badge badge-{{ o.estado }}">{{ o.estado | replace('en_preparacion','En prep.') | capitalize }}</span></td>
+        <td class="fw-bold">${{ '%.2f' % o.total }}</td>
+        <td class="hide-mobile" style="text-transform:capitalize; color:var(--muted);">{{ o.metodo_pago or '—' }}</td>
+        <td style="display:flex; gap:6px; align-items:center;">
+          <a href="/ordenes/{{ o.id }}" class="btn btn-ghost btn-sm">Ver</a>
+          {% if session.user_rol in ['admin','superuser','mesero'] and o.estado in ['pendiente','en_preparacion'] %}
+          <a href="/ordenes/{{ o.id }}/agregar" class="btn btn-sm" style="background:var(--orange,#E67E22);color:white;border:none;">+ Items</a>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card" style="text-align:center; padding:48px 24px; color:var(--muted);">
+  <div style="font-size:48px; margin-bottom:12px;"></div>
+  <div>No hay órdenes que mostrar</div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const INTERVALO = 10000; 
+  const cdEl = document.getElementById('countdown');
+  let secs = INTERVALO / 1000;
+
+  if (cdEl) {
+    setInterval(() => {
+      secs--;
+      cdEl.textContent = secs + 's';
+      if (secs <= 0) secs = INTERVALO / 1000;
+    }, 1000);
+  }
+
+  setInterval(() => {
+    const activo = document.activeElement;
+    const ocupado = activo && (activo.tagName === 'INPUT' || activo.tagName === 'TEXTAREA' || activo.tagName === 'SELECT');
+    if (!ocupado) {
+      location.reload();
+    }
+  }, INTERVALO);
+})();
+</script>
+{% endblock %}

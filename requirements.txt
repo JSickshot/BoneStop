@@ -1,0 +1,14 @@
+# BoneStop POS — dependencias con versiones fijadas.
+# Versiones conservadoras verificadas en PyPI (diciembre 2026):
+# se eligio la ultima version de cada rama estable ya probada, no la mas
+# reciente, para no estrenar cambios mayores sin probar.
+PyQt5==5.15.11
+bcrypt==4.1.3
+Flask==3.0.3
+python-telegram-bot==20.8
+Pillow==10.4.0
+groq==0.25.0
+reportlab==4.2.2
+python-dotenv==1.0.1
+# Impresora de tickets ESC/POS. El extra [usb] instala pyusb para impresoras USB.
+python-escpos[usb]==3.0

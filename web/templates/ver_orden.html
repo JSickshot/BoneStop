@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Orden #{{ orden.folio_dia or orden.id }} — BoneStop POS{% endblock %}
+
+{% block content %}
+<div class="flex items-center gap-2 mb-2">
+  <a href="/ordenes" class="btn btn-ghost btn-sm">Volver</a>
+  <p class="page-title" style="margin-bottom:0;">Orden <span>#{{ orden.folio_dia or orden.id }}</span></p>
+</div>
+
+<div class="card mb-2">
+  <div class="card-body">
+    <div class="grid-2">
+      <div>
+        <div class="text-muted">Mesa</div>
+        <div class="fw-bold">{{ orden.mesa or '— Sin mesa —' }}</div>
+      </div>
+      <div>
+        <div class="text-muted">Mesero</div>
+        <div class="fw-bold">{{ orden.mesero }}</div>
+      </div>
+      <div>
+        <div class="text-muted">Estado</div>
+        <span class="badge badge-{{ orden.estado }}">
+          {{ orden.estado | replace('en_preparacion','En prep.') | capitalize }}
+        </span>
+      </div>
+      <div>
+        <div class="text-muted">Creada</div>
+        <div>{{ orden.creada_en }}</div>
+      </div>
+    </div>
+    {% if orden.metodo_pago %}
+    <div class="mt-2">
+      <div class="text-muted">Metodo de pago</div>
+      <div class="fw-bold" style="text-transform:capitalize;">{{ orden.metodo_pago }}</div>
+    </div>
+    {% endif %}
+    {% if orden.notas %}
+    <div class="mt-2">
+      <div class="text-muted">Notas</div>
+      <div>{{ orden.notas }}</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-2">
+  <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+    <span>Platillos</span>
+    {% if orden.estado in ['pendiente','en_preparacion'] and session.user_rol in ['admin','superuser','mesero','cocina'] %}
+    <a href="/ordenes/{{ orden.id }}/agregar"
+       class="btn btn-sm" style="background:#E67E22;color:white;border:none;padding:6px 14px;">
+      + Agregar
+    </a>
+    {% endif %}
+  </div>
+  {% for it in items %}
+  <div style="padding:12px 16px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:flex-start;">
+    <div>
+      <div class="fw-bold">{{ it.cantidad }}x {{ it.platillo }}</div>
+      {% if it.opciones_dict %}
+      <div class="text-muted" style="font-size:12px; margin-top:3px;">
+        {% for k,v in it.opciones_dict.items() %}{{ k }}: {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="fw-bold" style="color:var(--rojo);">${{ '%.2f' % (it.precio_unit * it.cantidad) }}</div>
+  </div>
+  {% endfor %}
+  <div style="padding:14px 16px; display:flex; justify-content:space-between; font-size:18px; font-weight:800;">
+    <span>Total</span>
+    <span style="color:var(--rojo);">${{ '%.2f' % orden.total }}</span>
+  </div>
+</div>
+
+{% set rol = session.user_rol %}
+
+{% if orden.estado == 'pendiente' and rol in ['admin','superuser','cocina'] %}
+<form method="POST" action="/ordenes/{{ orden.id }}/estado" style="margin-bottom:8px;">
+  <input type="hidden" name="estado" value="en_preparacion">
+  <button class="btn btn-warning btn-lg" style="width:100%; padding:14px;">Iniciar preparacion</button>
+</form>
+{% elif orden.estado == 'en_preparacion' and rol in ['admin','superuser','cocina'] %}
+<form method="POST" action="/ordenes/{{ orden.id }}/estado" style="margin-bottom:8px;">
+  <input type="hidden" name="estado" value="lista">
+  <button class="btn btn-success btn-lg" style="width:100%; padding:14px;">Marcar como lista</button>
+</form>
+{% elif orden.estado == 'lista' and rol in ['admin','superuser','mesero','caja'] %}
+<div class="card mb-2">
+  <div class="card-header">Registrar pago</div>
+  <div class="card-body">
+    <form method="POST" action="/ordenes/{{ orden.id }}/estado">
+      <input type="hidden" name="estado" value="pagada">
+      <div class="form-group">
+        <label>Metodo de pago</label>
+        <select class="form-control" name="metodo_pago" required
+                style="font-size:16px; padding:12px; height:auto;">
+          <option value="" disabled selected>-- Selecciona metodo --</option>
+          <option value="efectivo">Efectivo</option>
+          <option value="tarjeta">Tarjeta</option>
+          <option value="transferencia">Transferencia</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-lg" style="margin-top:8px; width:100%; padding:14px; font-size:16px;">Confirmar pago</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% if orden.estado == 'pendiente' and rol in ['admin','superuser','mesero'] %}
+{# Cobro directo: NO postea estado=lista (transicion invalida pendiente->lista). #}
+{# Va a /cobro-directo, que hace pendiente->en_preparacion->lista en orden #}
+{# y deja la orden lista para cobrar (el pago se registra despues, con metodo). #}
+<form method="POST" action="/ordenes/{{ orden.id }}/cobro-directo" style="margin-bottom:8px;">
+  <button class="btn btn-lg" style="width:100%; background:#2980B9; color:white; padding:14px; font-size:15px; border:none; border-radius:8px;"
+    onclick="return confirm('Enviar directo a cobro sin pasar por cocina?')">
+    Cobro directo
+  </button>
+</form>
+{% endif %}
+
+{% if orden.estado in ['pendiente','en_preparacion','lista'] and rol in ['admin','superuser','mesero'] %}
+<form method="POST" action="/ordenes/{{ orden.id }}/estado" style="margin-top:8px;">
+  <input type="hidden" name="estado" value="cancelada">
+  <button class="btn btn-lg" style="width:100%; background:#922B21; color:white; padding:14px; font-size:15px; border:none; border-radius:8px;"
+    onclick="return confirm('Cancelar esta orden?')">
+    Cancelar orden
+  </button>
+</form>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const INTERVALO = 10000;
+  setInterval(() => {
+    const activo = document.activeElement;
+    const ocupado = activo && (activo.tagName === 'INPUT' || activo.tagName === 'TEXTAREA' || activo.tagName === 'SELECT');
+    if (!ocupado) location.reload();
+  }, INTERVALO);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Inicio — BoneStop POS{% endblock %}
+
+{% block content %}
+<p class="page-title">Hola, <span>{{ nombre }}</span></p>
+
+<div class="grid-2" style="margin-bottom:16px;">
+  {% if rol in ['admin','superuser','mesero'] %}
+  <a href="/ordenes/nueva" class="btn btn-primary btn-lg" style="font-size:18px; padding:20px;">
+    + Nueva Orden
+  </a>
+  {% endif %}
+  <a href="/ordenes" class="btn btn-ghost btn-lg">
+    Ver Órdenes
+  </a>
+</div>
+
+{% if rol in ['admin','superuser','cocina'] %}
+<a href="/cocina" class="btn btn-warning w-100 mt-2" style="padding:16px; font-size:15px;">
+  Vista Cocina
+</a>
+{% endif %}
+
+{% if rol in ['admin','superuser'] %}
+<a href="/mesas" class="btn btn-ghost w-100 mt-2" style="padding:14px; font-size:15px;">
+  Gestionar Mesas
+</a>
+{% endif %}
+
+<div class="mt-3">
+  <div class="card-header" style="border-radius:10px 10px 0 0; margin-bottom:0;">Estado actual</div>
+  <div class="card" style="border-radius:0 0 10px 10px; border-top:none;">
+    <div class="card-body">
+      <div class="grid-3">
+        <div style="text-align:center; padding:12px 0;">
+          <div style="font-size:28px; font-weight:800; color:#E74C3C;">{{ pendientes }}</div>
+          <div class="text-muted">Pendientes</div>
+        </div>
+        <div style="text-align:center; padding:12px 0;">
+          <div style="font-size:28px; font-weight:800; color:#E67E22;">{{ en_prep }}</div>
+          <div class="text-muted">En prep.</div>
+        </div>
+        <div style="text-align:center; padding:12px 0;">
+          <div style="font-size:28px; font-weight:800; color:#27AE60;">{{ listas }}</div>
+          <div class="text-muted">Listas</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const INTERVALO = 10000;
+  const cdEl = document.getElementById('countdown');
+  let secs = INTERVALO / 1000;
+
+  if (cdEl) {
+    setInterval(() => {
+      secs--;
+      cdEl.textContent = secs + 's';
+      if (secs <= 0) secs = INTERVALO / 1000;
+    }, 1000);
+  }
+
+  setInterval(() => {
+    const activo = document.activeElement;
+    const ocupado = activo && (activo.tagName === 'INPUT' || activo.tagName === 'TEXTAREA' || activo.tagName === 'SELECT');
+    if (!ocupado) {
+      location.reload();
+    }
+  }, INTERVALO);
+})();
+</script>
+{% endblock %}

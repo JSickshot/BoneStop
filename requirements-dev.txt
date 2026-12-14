@@ -1,0 +1,4 @@
+# Dependencias solo para desarrollo / tests. No hacen falta para correr el POS.
+pytest==9.2.0
+Flask==3.0.3
+bcrypt==4.1.3

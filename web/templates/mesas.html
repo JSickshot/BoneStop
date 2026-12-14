@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Mesas — BoneStop POS{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-2">
+  <p class="page-title" style="margin-bottom:0;">Mesas</p>
+  <a href="/ordenes" class="btn btn-ghost btn-sm">Volver</a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="flash flash-{{ cat }}">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+<div class="card mb-2">
+  <div class="card-header">Agregar nueva mesa</div>
+  <div class="card-body">
+    <form method="POST" action="/mesas/agregar" style="display:flex; gap:10px;">
+      <input class="form-control" type="text" name="nombre"
+             placeholder="Nombre de la mesa..." required style="flex:1;">
+      <button class="btn btn-primary" style="white-space:nowrap;">Agregar</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">Mesas registradas</div>
+  {% if mesas %}
+    {% for mesa in mesas %}
+    <div style="padding:12px 16px; border-bottom:1px solid var(--border);
+                display:flex; align-items:center; justify-content:space-between; gap:10px;">
+      <span class="fw-bold" style="flex:1;">{{ mesa.nombre }}</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <form method="POST" action="/mesas/{{ mesa.id }}/renombrar"
+              style="display:flex; gap:6px;">
+          <input class="form-control" type="text" name="nombre"
+                 placeholder="Nuevo nombre..." style="width:160px; font-size:13px; padding:6px 10px;">
+          <button class="btn btn-ghost btn-sm">Renombrar</button>
+        </form>
+        <form method="POST" action="/mesas/{{ mesa.id }}/eliminar"
+              onsubmit="return confirm('Eliminar esta mesa?')">
+          <button class="btn btn-sm"
+                  style="background:#922B21; color:white; border:none; padding:6px 14px;">
+            Eliminar
+          </button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="card-body" style="color:var(--muted); text-align:center; padding:32px;">
+      No hay mesas registradas.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+{% block title %}Nueva Orden — BoneStop POS{% endblock %}
+
+{% block head %}
+<style>
+  .menu-cats { display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:12px; }
+  .cat-btn {
+    padding:7px 16px; border-radius:20px; border:1px solid var(--border);
+    background:var(--surface2); color:var(--muted); font-size:13px; font-weight:600;
+    cursor:pointer; white-space:nowrap; transition:all .15s;
+  }
+  .cat-btn.active { background:var(--rojo); color:white; border-color:var(--rojo); }
+
+  .platillo-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media(min-width:600px){ .platillo-grid{ grid-template-columns:repeat(3,1fr); } }
+
+  .platillo-card {
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:14px 12px;
+    cursor:pointer;
+    transition:all .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .platillo-card:active { transform:scale(.97); border-color:var(--rojo); }
+  .platillo-card .nombre { font-weight:700; font-size:14px; line-height:1.3; }
+  .platillo-card .precio { color:var(--rojo); font-weight:700; font-size:15px; margin-top:6px; }
+  .platillo-card .cat-tag { font-size:11px; color:var(--muted); margin-bottom:4px; }
+
+  .carrito-sheet {
+    position:fixed; bottom:60px; left:0; right:0;
+    background:var(--surface);
+    border-top:2px solid var(--rojo);
+    max-height:55vh;
+    overflow-y:auto;
+    z-index:200;
+    transform:translateY(100%);
+    transition:transform .25s ease;
+  }
+  .carrito-sheet.open { transform:translateY(0); }
+  .carrito-fab {
+    position:fixed; bottom:70px; right:16px;
+    background:var(--rojo); color:white;
+    border:none; border-radius:50px;
+    padding:12px 20px;
+    font-family:'DM Sans',sans-serif; font-size:15px; font-weight:700;
+    cursor:pointer; box-shadow:0 4px 20px rgba(192,57,43,.5);
+    z-index:201; transition:all .2s;
+    display:flex; align-items:center; gap:8px;
+  }
+  .carrito-fab.hidden { opacity:0; pointer-events:none; }
+  .carrito-fab .badge-count {
+    background:white; color:var(--rojo);
+    border-radius:50%; width:22px; height:22px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:12px; font-weight:800;
+  }
+
+  .carrito-item {
+    display:flex; align-items:center; gap:10px;
+    padding:10px 16px; border-bottom:1px solid var(--border);
+  }
+  .carrito-item .ci-nombre { flex:1; font-weight:600; font-size:14px; }
+  .carrito-item .ci-opts { font-size:12px; color:var(--muted); }
+  .carrito-item .ci-precio { font-weight:700; color:var(--rojo); min-width:60px; text-align:right; }
+  .qty-ctrl { display:flex; align-items:center; gap:6px; }
+  .qty-btn {
+    width:28px; height:28px; border-radius:50%; border:1px solid var(--border);
+    background:var(--surface2); color:var(--text);
+    font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  }
+  .qty-num { font-weight:700; min-width:20px; text-align:center; }
+
+  .modal-overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,.7);
+    z-index:300; display:flex; align-items:flex-end; justify-content:center;
+    opacity:0; pointer-events:none; transition:opacity .2s;
+  }
+  .modal-overlay.open { opacity:1; pointer-events:all; }
+  .modal-box {
+    background:var(--surface); width:100%; max-width:480px;
+    border-radius:16px 16px 0 0; padding:24px 20px 32px;
+    transform:translateY(20px); transition:transform .2s;
+  }
+  .modal-overlay.open .modal-box { transform:translateY(0); }
+  .modal-title { font-weight:800; font-size:18px; margin-bottom:16px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<p class="page-title" style="margin-bottom:12px;">Nueva <span>Orden</span></p>
+
+<div class="grid-2 mb-2">
+  <div class="form-group" style="margin:0;">
+    <label>Mesa</label>
+    <select class="form-control" id="sel-mesa">
+      <option value="">— Sin mesa —</option>
+      {% for mesa in mesas %}
+      <option value="{{ mesa.id }}">{{ mesa.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group" style="margin:0;">
+    <label>Notas generales</label>
+    <input class="form-control" type="text" id="inp-notas" placeholder="Opcional…">
+  </div>
+</div>
+
+<div class="menu-cats">
+  <button class="cat-btn active" data-cat="todas">Todas</button>
+  {% for cat in por_cat %}
+  <button class="cat-btn" data-cat="{{ cat }}">{{ cat }}</button>
+  {% endfor %}
+</div>
+
+<div class="platillo-grid" id="menu-grid">
+  {% for cat, platillos in por_cat.items() %}
+    {% for p in platillos %}
+    <div class="platillo-card" data-cat="{{ cat }}"
+         data-id="{{ p.id }}" data-nombre="{{ p.nombre }}"
+         data-precio="{{ p.precio }}" data-tiene-ops="{{ 'si' if p.num_opciones > 0 else 'no' }}"
+         onclick="seleccionarPlatillo(this)">
+      <div class="cat-tag">{{ cat }}</div>
+      <div class="nombre">{{ p.nombre }}</div>
+      <div class="precio">${{ '%.2f' % p.precio }}</div>
+    </div>
+    {% endfor %}
+  {% endfor %}
+</div>
+
+<button class="carrito-fab hidden" id="fab" onclick="toggleCarrito()">
+    <span id="fab-total">$0.00</span>
+  <span class="badge-count" id="fab-count">0</span>
+</button>
+
+<div class="carrito-sheet" id="carrito-sheet">
+  <div style="padding:14px 16px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+    <span style="font-weight:800; font-size:16px;">Carrito</span>
+    <button onclick="toggleCarrito()" style="background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;">X</button>
+  </div>
+  <div id="carrito-items"></div>
+  <div style="padding:14px 16px; border-top:1px solid var(--border);">
+    <div style="display:flex; justify-content:space-between; font-weight:800; font-size:18px; margin-bottom:12px;">
+      <span>Total</span>
+      <span style="color:var(--rojo);" id="carrito-total">$0.00</span>
+    </div>
+    <button class="btn btn-success w-100" style="padding:14px; font-size:16px;" onclick="enviarOrden()">
+      Enviar a Cocina
+    </button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-ops">
+  <div class="modal-box">
+    <div class="modal-title" id="modal-nombre">Opciones</div>
+    <div id="modal-form"></div>
+    <div style="display:flex; gap:10px; margin-top:20px;">
+      <button class="btn btn-ghost w-100" onclick="cerrarModal()">Cancelar</button>
+      <button class="btn btn-primary w-100" onclick="confirmarOpciones()">Agregar</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let carrito = [];
+let platilloActual = null;
+
+document.querySelectorAll('.cat-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const cat = btn.dataset.cat;
+    document.querySelectorAll('.platillo-card').forEach(card => {
+      card.style.display = (cat === 'todas' || card.dataset.cat === cat) ? '' : 'none';
+    });
+  });
+});
+
+async function seleccionarPlatillo(el) {
+  platilloActual = {
+    platillo_id: parseInt(el.dataset.id),
+    nombre:      el.dataset.nombre,
+    precio_unit: parseFloat(el.dataset.precio),
+    cantidad:    1,
+    opciones:    {},
+  };
+
+  if (el.dataset.tieneOps === 'si') {
+    try {
+      const res = await fetch(`/api/platillo/${el.dataset.id}/opciones`);
+      const ops = await res.json();
+      if (ops.length > 0) {
+        document.getElementById('modal-nombre').textContent = el.dataset.nombre;
+        const form = document.getElementById('modal-form');
+        form.innerHTML = '';
+        ops.forEach(op => {
+          const vals = op.valores.split(',').map(v => v.trim());
+          form.innerHTML += `
+            <div class="form-group">
+              <label>${op.nombre}</label>
+              <select class="form-control" name="${op.nombre}">
+                ${vals.map(v => `<option>${v}</option>`).join('')}
+              </select>
+            </div>`;
+        });
+        document.getElementById('modal-ops').classList.add('open');
+        return;
+      }
+    } catch(e) {
+      console.error('Error cargando opciones:', e);
+    }
+  }
+  agregarAlCarrito();
+}
+
+function cerrarModal() {
+  document.getElementById('modal-ops').classList.remove('open');
+  platilloActual = null;
+}
+
+// Platillos con cargo extra de $15 por papas gajo o waffle
+const PLATILLOS_CARGO_PAPA = [
+  "clase 1", "clase 2", "clase 11", "clase especial",
+  "personal box", "the box", "duo box",
+  "bonestop burger", "bonacio burger"
+];
+
+function confirmarOpciones() {
+  const selects = document.querySelectorAll('#modal-form select');
+  let cargoExtra = 0;
+  selects.forEach(s => {
+    platilloActual.opciones[s.name] = s.value;
+    // Detectar si es opcion de papas con gajo o waffle
+    const nombreOp = s.name.toLowerCase();
+    const val = s.value.toLowerCase();
+    if (nombreOp.includes('papa') || nombreOp === 'papas') {
+      if (val.includes('gajo') || val.includes('waffle')) {
+        cargoExtra += 15;
+      }
+    }
+  });
+  // Aplicar cargo si el platillo aplica
+  if (cargoExtra > 0 &&
+      PLATILLOS_CARGO_PAPA.includes(platilloActual.nombre.toLowerCase())) {
+    platilloActual.precio_unit += cargoExtra;
+  }
+  document.getElementById('modal-ops').classList.remove('open');
+  agregarAlCarrito();
+  platilloActual = null;
+}
+
+function agregarAlCarrito() {
+  if (!platilloActual) return;
+  const key = platilloActual.platillo_id + JSON.stringify(platilloActual.opciones);
+  const existe = carrito.find(i => i._key === key);
+  if (existe) {
+    existe.cantidad++;
+  } else {
+    carrito.push({ ...platilloActual, _key: key });
+  }
+  platilloActual = null;
+  renderCarrito();
+}
+
+function renderCarrito() {
+  const cont = document.getElementById('carrito-items');
+  const fab = document.getElementById('fab');
+  let total = 0;
+  let count = 0;
+
+  cont.innerHTML = carrito.map((it, i) => {
+    const sub = it.cantidad * it.precio_unit;
+    total += sub;
+    count += it.cantidad;
+    const opts = Object.entries(it.opciones).map(([k,v]) => `${k}: ${v}`).join(' · ');
+    return `
+      <div class="carrito-item">
+        <div style="flex:1;">
+          <div class="ci-nombre">${it.nombre}</div>
+          ${opts ? `<div class="ci-opts">${opts}</div>` : ''}
+        </div>
+        <div class="qty-ctrl">
+          <button class="qty-btn" onclick="cambiarQty(${i},-1)">−</button>
+          <span class="qty-num">${it.cantidad}</span>
+          <button class="qty-btn" onclick="cambiarQty(${i},1)">+</button>
+        </div>
+        <div class="ci-precio">$${sub.toFixed(2)}</div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('carrito-total').textContent = `$${total.toFixed(2)}`;
+  document.getElementById('fab-total').textContent = `$${total.toFixed(2)}`;
+  document.getElementById('fab-count').textContent = count;
+  fab.classList.toggle('hidden', carrito.length === 0);
+}
+
+function cambiarQty(i, delta) {
+  carrito[i].cantidad += delta;
+  if (carrito[i].cantidad <= 0) carrito.splice(i, 1);
+  renderCarrito();
+}
+
+function toggleCarrito() {
+  document.getElementById('carrito-sheet').classList.toggle('open');
+}
+
+async function enviarOrden() {
+  if (carrito.length === 0) return;
+  const mesa_id = document.getElementById('sel-mesa').value || null;
+  const notas   = document.getElementById('inp-notas').value.trim();
+
+  const items = carrito.map(it => ({
+    platillo_id: it.platillo_id,
+    cantidad:    it.cantidad,
+    precio_unit: it.precio_unit,
+    opciones:    it.opciones,
+    notas:       '',
+  }));
+
+  const res = await fetch('/ordenes/nueva', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mesa_id, items, notas }),
+  });
+  const data = await res.json();
+
+  if (data.ok) {
+    window.location.href = '/ordenes?ok=1';
+  } else {
+    alert('Error: ' + data.error);
+  }
+}
+</script>
+{% endblock %}
